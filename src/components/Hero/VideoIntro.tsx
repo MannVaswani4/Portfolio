@@ -52,6 +52,7 @@ export const VideoIntro: React.FC = () => {
 
   // Preloading States
   const [preloadProgress, setPreloadProgress] = useState(0);
+  const [videoProgress, setVideoProgress] = useState(0);
   const [isPreloaded, setIsPreloaded] = useState(false);
   const [isVideoReady, setIsVideoReady] = useState(false);
 
@@ -95,14 +96,6 @@ export const VideoIntro: React.FC = () => {
       img.onerror = handleImageError;
     });
 
-    // Fail-safe: transition after 8 seconds anyway to keep the experience accessible
-    const timer = setTimeout(() => {
-      setIsPreloaded(true);
-      setIsVideoReady(true);
-      setPreloadProgress(100);
-    }, 8000);
-
-    return () => clearTimeout(timer);
   }, []);
 
   // Monitor Video Readiness
@@ -111,23 +104,27 @@ export const VideoIntro: React.FC = () => {
     if (!video) return;
 
     const checkVideoState = () => {
-      if (video.readyState >= 3) {
+      const duration = video.duration;
+      if (!Number.isFinite(duration) || duration <= 0 || video.buffered.length === 0) return;
+
+      const bufferedEnd = video.buffered.end(video.buffered.length - 1);
+      const progress = Math.min(100, Math.round((bufferedEnd / duration) * 100));
+      setVideoProgress(progress);
+      if (bufferedEnd >= duration - 0.1) {
         setIsVideoReady(true);
       }
     };
 
     checkVideoState();
 
-    const handleCanPlay = () => {
-      setIsVideoReady(true);
-    };
-
-    video.addEventListener('canplay', handleCanPlay);
-    video.addEventListener('canplaythrough', handleCanPlay);
+    video.addEventListener('loadedmetadata', checkVideoState);
+    video.addEventListener('progress', checkVideoState);
+    video.addEventListener('canplaythrough', checkVideoState);
     
     return () => {
-      video.removeEventListener('canplay', handleCanPlay);
-      video.removeEventListener('canplaythrough', handleCanPlay);
+      video.removeEventListener('loadedmetadata', checkVideoState);
+      video.removeEventListener('progress', checkVideoState);
+      video.removeEventListener('canplaythrough', checkVideoState);
     };
   }, []);
 
@@ -331,11 +328,11 @@ export const VideoIntro: React.FC = () => {
             <div className={styles.preloadBarTrack}>
               <div 
                 className={styles.preloadBarFill} 
-                style={{ width: `${preloadProgress}%` }}
+                style={{ width: `${Math.min(preloadProgress, videoProgress)}%` }}
               />
             </div>
             <span className={styles.preloadText}>
-              Loading Experience {preloadProgress}%
+              Loading Experience {Math.min(preloadProgress, videoProgress)}%
             </span>
             <span className={styles.preloadSubtext}>
               Preloading assets for peak performance
@@ -354,6 +351,7 @@ export const VideoIntro: React.FC = () => {
         ref={videoRef}
         className={styles.fullscreenVideo}
         src="/i_just_want_the_pronunciation.mp4"
+        preload="auto"
         playsInline
         muted={isMuted}
         onEnded={scrollToNextSection}
