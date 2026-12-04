@@ -10,9 +10,7 @@ export const VideoIntro: React.FC = () => {
   const [isMuted, setIsMuted] = useState(false); // Default to unmuted once started
 
   const [videoProgress, setVideoProgress] = useState(0);
-  const [videoSrc, setVideoSrc] = useState<string | null>(null);
   const [videoLoadError, setVideoLoadError] = useState(false);
-  const [loadAttempt, setLoadAttempt] = useState(0);
   const [isVideoReady, setIsVideoReady] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -24,73 +22,27 @@ export const VideoIntro: React.FC = () => {
   const controlsRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Download the complete clip before exposing the entry button. Some mobile
-  // browsers ignore preload="auto", so fetch the file explicitly instead.
-  useEffect(() => {
-    const controller = new AbortController();
-    let objectUrl: string | null = null;
-
-    const loadVideo = async () => {
-      setVideoLoadError(false);
-      setVideoProgress(0);
-      setIsVideoReady(false);
-
-      try {
-        const response = await fetch('/i_just_want_the_pronunciation.mp4', {
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error(`Video request failed: ${response.status}`);
-
-        const totalBytes = Number(response.headers.get('content-length'));
-        const reader = response.body?.getReader();
-        let blob: Blob;
-
-        if (!reader) {
-          blob = await response.blob();
-          setVideoProgress(100);
-        } else {
-          const chunks: BlobPart[] = [];
-          let receivedBytes = 0;
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (!value) continue;
-            chunks.push(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength) as ArrayBuffer);
-            receivedBytes += value.byteLength;
-            if (totalBytes > 0) {
-              setVideoProgress(Math.min(99, Math.round((receivedBytes / totalBytes) * 100)));
-            }
-          }
-          blob = new Blob(chunks, { type: response.headers.get('content-type') || 'video/mp4' });
-          setVideoProgress(100);
-        }
-
-        if (controller.signal.aborted) return;
-        objectUrl = URL.createObjectURL(blob);
-        setVideoSrc(objectUrl);
-      } catch {
-        if (!controller.signal.aborted) setVideoLoadError(true);
-      }
-    };
-
-    setVideoSrc(null);
-    void loadVideo();
-
-    return () => {
-      controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [loadAttempt]);
-
-  useEffect(() => {
+  const updateVideoLoading = () => {
     const video = videoRef.current;
-    if (!video || !videoSrc) return;
+    if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return;
 
-    const handleReady = () => setIsVideoReady(true);
-    if (video.readyState >= 2) handleReady();
-    video.addEventListener('canplay', handleReady);
-    return () => video.removeEventListener('canplay', handleReady);
-  }, [videoSrc]);
+    const bufferedEnd = video.buffered.length
+      ? video.buffered.end(video.buffered.length - 1)
+      : 0;
+    setVideoProgress(Math.min(100, Math.round((bufferedEnd / video.duration) * 100)));
+
+    // Keep the black entry screen up until the complete clip is buffered.
+    if (bufferedEnd >= video.duration - 0.1) setIsVideoReady(true);
+  };
+
+  const retryVideoLoad = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    setVideoLoadError(false);
+    setVideoProgress(0);
+    setIsVideoReady(false);
+    video.load();
+  };
 
   const scrollToNextSection = () => {
     const nextSection = document.getElementById('about');
@@ -298,14 +250,12 @@ export const VideoIntro: React.FC = () => {
             <span className={styles.preloadText}>
               Loading Video {videoProgress}%
             </span>
-            <span className={styles.preloadSubtext}>
-              Downloading video for smooth playback
-            </span>
+            <span className={styles.preloadSubtext}>Buffering video for smooth playback</span>
           </div>
         ) : videoLoadError ? (
           <div className={styles.preloadContainer}>
             <span className={styles.preloadText}>Video could not load</span>
-            <button className={styles.enterBtn} onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+            <button className={styles.enterBtn} onClick={retryVideoLoad}>
               Retry Loading
             </button>
           </div>
@@ -321,9 +271,14 @@ export const VideoIntro: React.FC = () => {
       <video
         ref={videoRef}
         className={styles.fullscreenVideo}
-        src={videoSrc ?? undefined}
+        src="/i_just_want_the_pronunciation.mp4"
+        preload="auto"
         playsInline
         muted={isMuted}
+        onLoadedMetadata={updateVideoLoading}
+        onProgress={updateVideoLoading}
+        onCanPlayThrough={updateVideoLoading}
+        onError={() => setVideoLoadError(true)}
         onEnded={scrollToNextSection}
       />
 
