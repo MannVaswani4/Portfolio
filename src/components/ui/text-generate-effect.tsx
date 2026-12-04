@@ -42,7 +42,7 @@ function TextGenerateEffect({
     <div
       className={cn("font-bold", className)}
       data-slot="text-generate-effect"
-      {...(props as any)}
+      {...props}
     >
       <motion.div ref={scope}>
         {wordsArray.map((word, idx) => (

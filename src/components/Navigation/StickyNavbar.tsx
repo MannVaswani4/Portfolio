@@ -22,16 +22,15 @@ export const StickyNavbar: React.FC = () => {
 
   // Prevent scroll when mobile menu is open
   useEffect(() => {
-    if (isMobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
-      document.documentElement.style.overflow = 'hidden';
-    } else {
-      const heroHeight = window.innerHeight;
-      if (window.scrollY > heroHeight * 0.8) {
-        document.body.style.overflow = '';
-        document.documentElement.style.overflow = '';
-      }
-    }
+    if (!isMobileMenuOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
   }, [isMobileMenuOpen]);
 
   const scrollToSection = (id: string) => {

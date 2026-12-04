@@ -101,15 +101,20 @@ export const Experience: React.FC = () => {
     setActiveImgIdx(0);
   }, [activeExp]);
 
-  // Disable scroll when modal is open
+  // Disable scroll and listen for Escape when modal is open
   useEffect(() => {
-    if (activeExp) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (!activeExp) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveExp(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, [activeExp]);
 
@@ -164,7 +169,10 @@ export const Experience: React.FC = () => {
                   whileInView={{ opacity: 1, x: 0 }}
                   viewport={{ once: true, amount: 0.3 }}
                   transition={{ type: "spring", stiffness: 70, damping: 15, delay: 0.1 }}
-                  onClick={() => setActiveExp(exp)}
+                  onClick={() => {
+                    setActiveImgIdx(0);
+                    setActiveExp(exp);
+                  }}
                   className={`w-full md:w-[49%] cursor-pointer`}
                 >
                   {/* Card Container styled exactly like the reference screenshot */}
@@ -218,33 +226,38 @@ export const Experience: React.FC = () => {
       </div>
 
       {/* Modal Detail Overlay */}
-      <AnimatePresence>
-        {activeExp && createPortal(
-          <div className="fixed inset-x-0 bottom-0 top-16 z-[45] flex items-center justify-center p-3 md:inset-0 md:z-[60] md:p-4">
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setActiveExp(null)}
-              className="absolute inset-0 bg-black/80 backdrop-blur-md"
-            />
-
-            {/* Modal Body */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              transition={{ type: "spring", damping: 25, stiffness: 350 }}
-              className="relative max-w-4xl w-full bg-[#0e0e0e] border border-outline-variant/30 rounded-3xl p-5 md:p-8 flex flex-col gap-6 max-h-[calc(100dvh-5rem)] md:max-h-[90vh] overflow-y-auto z-10 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {activeExp && (
+            <div
+              key="experience-modal"
+              className="fixed inset-x-0 bottom-0 top-16 z-[45] flex items-center justify-center p-3 md:inset-0 md:z-[60] md:p-4"
             >
-              {/* Close Button */}
-              <button
+              {/* Backdrop */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
                 onClick={() => setActiveExp(null)}
-                className="absolute top-4 right-4 md:top-6 md:right-6 p-2 rounded-full border border-outline-variant/30 text-on-surface-variant hover:text-white hover:border-white/50 transition-colors z-20"
+                className="absolute inset-0 bg-black/80 backdrop-blur-md"
+              />
+
+              {/* Modal Body */}
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                transition={{ type: "spring", damping: 25, stiffness: 350 }}
+                className="relative max-w-4xl w-full bg-[#0e0e0e] border border-outline-variant/30 rounded-3xl p-5 md:p-8 flex flex-col gap-6 max-h-[calc(100dvh-5rem)] md:max-h-[90vh] overflow-y-auto z-10 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
               >
-                <X size={18} />
-              </button>
+                {/* Close Button */}
+                <button
+                  onClick={() => setActiveExp(null)}
+                  aria-label="Close experience details"
+                  className="absolute top-4 right-4 md:top-6 md:right-6 p-2 rounded-full border border-outline-variant/30 text-on-surface-variant hover:text-white hover:border-white/50 transition-colors z-20"
+                >
+                  <X size={18} />
+                </button>
 
               {/* Header */}
               <div className="flex items-start gap-4 pr-10 border-b border-outline-variant/10 pb-5">
@@ -315,14 +328,16 @@ export const Experience: React.FC = () => {
                       
                       <button
                         onClick={(e) => handlePrevImage(e, imageMap[activeExp.company])}
-                        className="absolute left-3 p-2 rounded-full bg-black/60 border border-white/10 text-white hover:bg-black/80 transition-colors opacity-0 group-hover/carousel:opacity-100"
+                        aria-label="Previous image"
+                        className="absolute left-3 p-2 rounded-full bg-black/60 border border-white/10 text-white hover:bg-black/80 transition-colors opacity-80 md:opacity-0 md:group-hover/carousel:opacity-100"
                       >
                         <ChevronLeft size={16} />
                       </button>
 
                       <button
                         onClick={(e) => handleNextImage(e, imageMap[activeExp.company])}
-                        className="absolute right-3 p-2 rounded-full bg-black/60 border border-white/10 text-white hover:bg-black/80 transition-colors opacity-0 group-hover/carousel:opacity-100"
+                        aria-label="Next image"
+                        className="absolute right-3 p-2 rounded-full bg-black/60 border border-white/10 text-white hover:bg-black/80 transition-colors opacity-80 md:opacity-0 md:group-hover/carousel:opacity-100"
                       >
                         <ChevronRight size={16} />
                       </button>
@@ -349,11 +364,12 @@ export const Experience: React.FC = () => {
                   )}
                 </div>
               </div>
-            </motion.div>
-          </div>,
-          document.body
-        )}
-      </AnimatePresence>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </section>
   );
 };

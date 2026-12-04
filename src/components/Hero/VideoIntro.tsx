@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { Play, Pause, Volume2, VolumeX, ChevronDown, Radio } from 'lucide-react';
 import { content } from '../../data/content';
@@ -12,6 +12,7 @@ export const VideoIntro: React.FC = () => {
   const [videoProgress, setVideoProgress] = useState(0);
   const [videoLoadError, setVideoLoadError] = useState(false);
   const [isVideoReady, setIsVideoReady] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -22,27 +23,60 @@ export const VideoIntro: React.FC = () => {
   const controlsRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const updateVideoLoading = () => {
+  const markVideoReady = useCallback(() => {
+    setVideoProgress(100);
+    setIsVideoReady(true);
+  }, []);
+
+  const updateVideoLoading = useCallback(() => {
     const video = videoRef.current;
-    if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return;
+    if (!video) return;
+
+    if (video.readyState >= 3) {
+      markVideoReady();
+      return;
+    }
+
+    if (!Number.isFinite(video.duration) || video.duration <= 0) return;
 
     const bufferedEnd = video.buffered.length
       ? video.buffered.end(video.buffered.length - 1)
       : 0;
-    setVideoProgress(Math.min(100, Math.round((bufferedEnd / video.duration) * 100)));
+    setVideoProgress((prev) =>
+      Math.max(prev, Math.min(100, Math.round((bufferedEnd / video.duration) * 100)))
+    );
 
-    // Keep the black entry screen up until the complete clip is buffered.
-    if (bufferedEnd >= video.duration - 0.1) setIsVideoReady(true);
-  };
+    if (bufferedEnd >= video.duration - 0.1) {
+      markVideoReady();
+    }
+  }, [markVideoReady]);
 
-  const retryVideoLoad = () => {
+  const retryVideoLoad = (e: React.MouseEvent) => {
+    e.stopPropagation();
     const video = videoRef.current;
     if (!video) return;
     setVideoLoadError(false);
     setVideoProgress(0);
     setIsVideoReady(false);
+    setLoadAttempt((prev) => prev + 1);
     video.load();
   };
+
+  useEffect(() => {
+    updateVideoLoading();
+  }, [loadAttempt, updateVideoLoading]);
+
+  // Mobile browsers (especially iOS Safari / Low Power Mode) suspend video preloading
+  // until user interaction; allow entering after a short grace period if no error occurred.
+  useEffect(() => {
+    if (isVideoReady || videoLoadError) return;
+
+    const fallbackTimer = window.setTimeout(() => {
+      markVideoReady();
+    }, 3500);
+
+    return () => window.clearTimeout(fallbackTimer);
+  }, [isVideoReady, videoLoadError, loadAttempt, markVideoReady]);
 
   const scrollToNextSection = () => {
     const nextSection = document.getElementById('about');
@@ -80,11 +114,13 @@ export const VideoIntro: React.FC = () => {
   // 2. Start Experience Trigger
   const handleStartExperience = (e: React.MouseEvent) => {
     e.stopPropagation();
-    
+
     const video = videoRef.current;
     if (!video) return;
 
-    // Fade out overlay and start playing unmuted
+    triggerEntranceAnimations();
+
+    // Fade out overlay and start playing unmuted (fall back to muted if blocked on mobile)
     gsap.to(overlayRef.current, {
       opacity: 0,
       duration: 0.8,
@@ -99,10 +135,15 @@ export const VideoIntro: React.FC = () => {
     video.play()
       .then(() => {
         setIsPlaying(true);
-        triggerEntranceAnimations();
       })
-      .catch((err) => {
-        console.log("Play failed on user click", err);
+      .catch(() => {
+        video.muted = true;
+        setIsMuted(true);
+        video.play()
+          .then(() => setIsPlaying(true))
+          .catch((err) => {
+            console.log("Play failed on user click", err);
+          });
       });
   };
 
@@ -276,8 +317,16 @@ export const VideoIntro: React.FC = () => {
         playsInline
         muted={isMuted}
         onLoadedMetadata={updateVideoLoading}
+        onLoadedData={updateVideoLoading}
         onProgress={updateVideoLoading}
-        onCanPlayThrough={updateVideoLoading}
+        onCanPlay={updateVideoLoading}
+        onCanPlayThrough={markVideoReady}
+        onSuspend={() => {
+          const video = videoRef.current;
+          if (video && video.readyState >= 1) {
+            markVideoReady();
+          }
+        }}
         onError={() => setVideoLoadError(true)}
         onEnded={scrollToNextSection}
       />

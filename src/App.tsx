@@ -49,13 +49,11 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (activeProjectId) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (!activeProjectId) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
     };
   }, [activeProjectId]);
 
@@ -73,7 +71,7 @@ function App() {
         {!isLoaded && (
           <motion.div 
             exit={{ opacity: 0 }} 
-            className="fixed inset-0 z-50 bg-bg-dark"
+            className="fixed inset-0 z-[60] bg-bg-dark"
           />
         )}
       </AnimatePresence>
@@ -111,7 +109,7 @@ function App() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: '100%' }}
             transition={{ type: 'spring', damping: 26, stiffness: 220 }}
-            className="fixed inset-0 z-50 bg-bg-dark"
+            className="fixed inset-0 z-[60] bg-bg-dark"
           >
             <ProjectDetail 
               project={selectedProject} 
