@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { content } from '../data/content';
 import { MapPin, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -218,8 +219,8 @@ export const Experience: React.FC = () => {
 
       {/* Modal Detail Overlay */}
       <AnimatePresence>
-        {activeExp && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        {activeExp && createPortal(
+          <div className="fixed inset-x-0 bottom-0 top-16 z-[45] flex items-center justify-center p-3 md:inset-0 md:z-[60] md:p-4">
             {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
@@ -235,7 +236,7 @@ export const Experience: React.FC = () => {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
               transition={{ type: "spring", damping: 25, stiffness: 350 }}
-              className="relative max-w-4xl w-full bg-[#0e0e0e] border border-outline-variant/30 rounded-3xl p-6 md:p-8 flex flex-col gap-6 max-h-[90vh] overflow-y-auto z-10 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+              className="relative max-w-4xl w-full bg-[#0e0e0e] border border-outline-variant/30 rounded-3xl p-5 md:p-8 flex flex-col gap-6 max-h-[calc(100dvh-5rem)] md:max-h-[90vh] overflow-y-auto z-10 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
             >
               {/* Close Button */}
               <button
@@ -349,7 +350,8 @@ export const Experience: React.FC = () => {
                 </div>
               </div>
             </motion.div>
-          </div>
+          </div>,
+          document.body
         )}
       </AnimatePresence>
     </section>
